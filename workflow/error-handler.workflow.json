@@ -1,0 +1,217 @@
+{
+  "id": "leadIntakeErrors01",
+  "name": "Lead intake: error handler",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "00000000-0000-4000-8000-000000001001",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "00000000-0000-4000-8000-000000001002",
+              "name": "mode",
+              "value": "demo",
+              "type": "string"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000001003",
+              "name": "mock_base_url",
+              "value": "http://127.0.0.1:8788",
+              "type": "string"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000001004",
+              "name": "ops_channel",
+              "value": "#lead-ops",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-000000001005",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Error workflow: build a short, safe Slack message from the Error Trigger payload.\nconst cfg = $('Config').first().json;\nconst e = $input.first().json;\nconst ex = e.execution || {};\nconst err = ex.error || {};\nconst sl = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst msg = String(err.message || 'unknown error');\nconst text = `:rotating_light: n8n workflow failed: *${sl((e.workflow || {}).name)}*\\n` +\n  `Execution ${sl(ex.id)} | last node: ${sl(ex.lastNodeExecuted)}\\nError: ${sl(msg).slice(0, 1800)}\\n` +\n  'The submitter received an HTTP 500 and may resubmit; the dedupe key was released. The error message carries recovery_row: append it to the sheet by hand if the client does not resubmit.';\nreturn [{ json: { channel: cfg.ops_channel, text, kind: 'error' } }];\n"
+      },
+      "id": "00000000-0000-4000-8000-000000001006",
+      "name": "Format alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "00000000-0000-4000-8000-000000001007",
+              "leftValue": "={{ $('Config').first().json.mode }}",
+              "rightValue": "demo",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-000000001008",
+      "name": "Demo mode?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.mock_base_url }}/slack",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: $json.channel, text: $json.alert ? $json.alert.text : $json.text }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "00000000-0000-4000-8000-000000001009",
+      "name": "Slack error alert (local mock)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        120
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.channel }}"
+        },
+        "text": "={{ $json.text }}",
+        "otherOptions": {}
+      },
+      "id": "00000000-0000-4000-8000-000000001010",
+      "name": "Slack: post error alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        880,
+        300
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "demoSlackPlaceholder",
+          "name": "Slack account (placeholder)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Format alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format alert": {
+      "main": [
+        [
+          {
+            "node": "Demo mode?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Demo mode?": {
+      "main": [
+        [
+          {
+            "node": "Slack error alert (local mock)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Slack: post error alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC"
+  },
+  "pinData": {},
+  "tags": [],
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "versionId": "00000000-0000-4000-8000-0000000000b1"
+}
