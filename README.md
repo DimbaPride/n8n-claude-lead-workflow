@@ -163,3 +163,5 @@ assets/cover.png                       rendered from assets/cover.html with head
 ---
 
 **Want this wired to your forms, CRM and Slack** (HubSpot, Pipedrive, Notion, Airtable, WhatsApp, with your own routing rules and an eval set from your real submissions)? Reach me on [Upwork](https://www.upwork.com/freelancers/~01975cca92b38f6d58).
+
+**Fixed price:** [an n8n workflow with Claude or ChatGPT, strict JSON and retries, from US$99 on Upwork](https://www.upwork.com/services/product/development-it-an-n8n-claude-chatgpt-workflow-with-strict-json-and-retries-2133900145432137492).
